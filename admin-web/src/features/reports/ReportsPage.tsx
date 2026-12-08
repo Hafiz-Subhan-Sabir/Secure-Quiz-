@@ -5,6 +5,7 @@ import {
   displayStudentName,
   formatTime,
   formatWhen,
+  resultLabel,
   riskLabel,
   shortEventText,
   shortSummary,
@@ -84,6 +85,7 @@ export function ReportsPage() {
   const [loading, setLoading] = useState(false);
   const [activePhoto, setActivePhoto] = useState<string | null>(null);
   const [showIdBox, setShowIdBox] = useState(!fromUrl);
+  const [savingResult, setSavingResult] = useState(false);
 
   const pct = useMemo(
     () => (report ? Math.round(report.cheating_probability * 1000) / 10 : 0),
@@ -124,6 +126,34 @@ export function ReportsPage() {
   async function onLoad(e: FormEvent) {
     e.preventDefault();
     await load(sessionId);
+  }
+
+  async function markFailed() {
+    if (!report) return;
+    if (
+      !window.confirm(
+        `Mark ${displayStudentName(report.student_name)} as Fail after proven cheating? Score stays; academic result becomes Fail.`,
+      )
+    ) {
+      return;
+    }
+    setSavingResult(true);
+    setError(null);
+    try {
+      const updated = await api.setAttemptResult(report.session_id, {
+        result: "fail",
+        reason: "Teacher fail after proven cheating",
+      });
+      setReport({
+        ...report,
+        quiz_result: updated.quiz_result,
+        result_source: updated.result_source,
+      });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not mark fail.");
+    } finally {
+      setSavingResult(false);
+    }
   }
 
   const active = report?.evidence.find((e) => e.event_id === activePhoto) ?? null;
@@ -177,7 +207,12 @@ export function ReportsPage() {
                 <p className="status" style={{ margin: "0.2rem 0 0" }}>
                   {report.exam_title}
                   {report.quiz_max_score
-                    ? ` · Score ${report.quiz_score}/${report.quiz_max_score}`
+                    ? ` · Score ${report.quiz_score}/${report.quiz_max_score} (${report.quiz_percent ?? 0}%)`
+                    : ""}
+                  {resultLabel(report.quiz_result)
+                    ? ` · ${resultLabel(report.quiz_result)}${
+                        report.result_source === "teacher" ? " (teacher)" : ""
+                      }`
                     : ""}
                 </p>
               </div>
@@ -193,6 +228,26 @@ export function ReportsPage() {
                 flags: report.flags,
               })}
             </p>
+            <div className="chip-row" style={{ marginTop: "0.75rem" }}>
+              {resultLabel(report.quiz_result) ? (
+                <span
+                  className={`chip ${report.quiz_result === "pass" ? "chip-ok" : "chip-danger"}`}
+                >
+                  {resultLabel(report.quiz_result)}
+                  {report.result_source === "teacher" ? " · teacher" : ` · ≥${report.pass_percent ?? 50}%`}
+                </span>
+              ) : (
+                <span className="chip chip-muted">No Pass/Fail yet</span>
+              )}
+              <button
+                type="button"
+                className="ghost-btn compact"
+                disabled={savingResult || (report.quiz_result === "fail" && report.result_source === "teacher")}
+                onClick={() => void markFailed()}
+              >
+                {savingResult ? "Saving…" : "Mark fail (cheating)"}
+              </button>
+            </div>
             <div className="chip-row">
               {report.flags.length ? (
                 [...new Set(report.flags.map(flagChip))].map((f) => (

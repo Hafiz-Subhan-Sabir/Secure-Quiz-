@@ -13,6 +13,7 @@ export type ExamSummary = {
   status: string;
   duration_minutes: number;
   proctoring_profile_id: string | null;
+  pass_percent?: number;
 };
 
 export type ExamDetail = ExamSummary & {
@@ -65,6 +66,9 @@ export type IntegrityReport = {
   quiz_score?: number;
   quiz_max_score?: number;
   quiz_percent?: number;
+  quiz_result?: string;
+  result_source?: string;
+  pass_percent?: number;
 };
 
 export type AttemptSummary = {
@@ -82,6 +86,9 @@ export type AttemptSummary = {
   quiz_score?: number;
   quiz_max_score?: number;
   quiz_percent?: number;
+  quiz_result?: string;
+  result_source?: string;
+  pass_percent?: number;
 };
 
 export type StudentAccount = {
@@ -148,6 +155,7 @@ export const api = {
       duration_minutes: number;
       instructions?: string;
       proctoring_profile_id?: string | null;
+      pass_percent?: number;
     },
     signal?: AbortSignal,
   ) =>
@@ -165,6 +173,7 @@ export const api = {
       duration_minutes: number;
       instructions: string;
       proctoring_profile_id: string | null;
+      pass_percent: number;
     }>,
     signal?: AbortSignal,
   ) =>
@@ -252,7 +261,29 @@ export const api = {
     request<void>(`/users/${userId}`, { method: "DELETE", signal }),
   getReport: (sessionId: string, signal?: AbortSignal) =>
     request<IntegrityReport>(`/reports/sessions/${sessionId}`, { signal }),
+  setAttemptResult: (
+    sessionId: string,
+    body: { result: "pass" | "fail"; reason?: string },
+    signal?: AbortSignal,
+  ) =>
+    request<{
+      session_id: string;
+      quiz_result: string;
+      result_source: string;
+      quiz_percent: number;
+      pass_percent: number;
+    }>(`/sessions/${sessionId}/result`, {
+      method: "POST",
+      body: JSON.stringify(body),
+      signal,
+    }),
 };
+
+export function resultLabel(result?: string): string {
+  if (result === "pass") return "Pass";
+  if (result === "fail") return "Fail";
+  return "";
+}
 
 export function riskLabel(score: number): string {
   if (score >= 0.65) return "High";

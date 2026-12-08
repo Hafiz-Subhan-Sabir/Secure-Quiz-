@@ -4,6 +4,7 @@ import {
   api,
   displayStudentName,
   formatWhen,
+  resultLabel,
   riskLabel,
   type AttemptSummary,
   type StudentAccount,
@@ -13,7 +14,7 @@ export function AttemptsPage() {
   const [attempts, setAttempts] = useState<AttemptSummary[]>([]);
   const [students, setStudents] = useState<StudentAccount[]>([]);
   const [error, setError] = useState<string | null>(null);
-  const [filter, setFilter] = useState<"all" | "flagged">("flagged");
+  const [filter, setFilter] = useState<"all" | "flagged" | "pass" | "fail">("flagged");
   const [clearing, setClearing] = useState(false);
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
@@ -109,10 +110,50 @@ export function AttemptsPage() {
   }
 
   const flaggedCount = useMemo(() => attempts.filter((a) => a.flagged).length, [attempts]);
-  const visible = useMemo(
-    () => (filter === "flagged" ? attempts.filter((a) => a.flagged) : attempts),
-    [attempts, filter],
+  const passCount = useMemo(
+    () => attempts.filter((a) => a.quiz_result === "pass").length,
+    [attempts],
   );
+  const failCount = useMemo(
+    () => attempts.filter((a) => a.quiz_result === "fail").length,
+    [attempts],
+  );
+  const visible = useMemo(() => {
+    if (filter === "flagged") return attempts.filter((a) => a.flagged);
+    if (filter === "pass") return attempts.filter((a) => a.quiz_result === "pass");
+    if (filter === "fail") return attempts.filter((a) => a.quiz_result === "fail");
+    return attempts;
+  }, [attempts, filter]);
+
+  async function markFailed(sessionId: string, name: string) {
+    if (
+      !window.confirm(
+        `Mark ${name} as Fail? Use this when the photo report proves cheating. Score stays; academic result becomes Fail.`,
+      )
+    ) {
+      return;
+    }
+    setError(null);
+    try {
+      const updated = await api.setAttemptResult(sessionId, {
+        result: "fail",
+        reason: "Teacher fail after proven cheating",
+      });
+      setAttempts((prev) =>
+        prev.map((a) =>
+          a.session_id === sessionId
+            ? {
+                ...a,
+                quiz_result: updated.quiz_result,
+                result_source: updated.result_source,
+              }
+            : a,
+        ),
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not mark fail.");
+    }
+  }
 
   return (
     <>
@@ -199,6 +240,20 @@ export function AttemptsPage() {
           >
             Review ({flaggedCount})
           </button>
+          <button
+            type="button"
+            className={filter === "pass" ? "seg-on" : ""}
+            onClick={() => setFilter("pass")}
+          >
+            Pass ({passCount})
+          </button>
+          <button
+            type="button"
+            className={filter === "fail" ? "seg-on" : ""}
+            onClick={() => setFilter("fail")}
+          >
+            Fail ({failCount})
+          </button>
         </div>
         <button
           type="button"
@@ -234,6 +289,19 @@ export function AttemptsPage() {
                 ) : (
                   <span className="chip chip-ok">OK</span>
                 )}
+                {resultLabel(a.quiz_result) ? (
+                  <span
+                    className={`chip ${a.quiz_result === "pass" ? "chip-ok" : "chip-danger"}`}
+                    title={
+                      a.result_source === "teacher"
+                        ? "Teacher override"
+                        : `Pass mark ${a.pass_percent ?? 50}%`
+                    }
+                  >
+                    {resultLabel(a.quiz_result)}
+                    {a.result_source === "teacher" ? " · teacher" : ""}
+                  </span>
+                ) : null}
                 <span className="chip vis-chip">
                   <span className="mini-cam" aria-hidden />
                   {a.evidence_count} photos
@@ -245,6 +313,7 @@ export function AttemptsPage() {
                 {a.quiz_max_score ? (
                   <span className="chip">
                     {a.quiz_score ?? 0}/{a.quiz_max_score}
+                    {typeof a.quiz_percent === "number" ? ` · ${a.quiz_percent}%` : ""}
                   </span>
                 ) : null}
               </div>
@@ -257,6 +326,15 @@ export function AttemptsPage() {
                 <Link className="primary-btn block" to={`/reports?session=${a.session_id}`}>
                   Open photos
                 </Link>
+                {a.quiz_result !== "fail" || a.result_source !== "teacher" ? (
+                  <button
+                    type="button"
+                    className="ghost-btn compact"
+                    onClick={() => void markFailed(a.session_id, displayStudentName(a.student_name))}
+                  >
+                    Mark fail
+                  </button>
+                ) : null}
                 <button
                   type="button"
                   className="ghost-btn compact"

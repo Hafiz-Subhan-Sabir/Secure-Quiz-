@@ -16,6 +16,9 @@ def ensure_schema_patches() -> None:
         ("exam_sessions", "quiz_max_score", "INTEGER DEFAULT 0", "INTEGER DEFAULT 0"),
         ("exam_sessions", "quiz_percent", "REAL DEFAULT 0", "DOUBLE PRECISION DEFAULT 0"),
         ("exam_sessions", "display_name", "TEXT DEFAULT ''", "VARCHAR(200) DEFAULT ''"),
+        ("exam_sessions", "quiz_result", "TEXT DEFAULT ''", "VARCHAR(16) DEFAULT ''"),
+        ("exam_sessions", "result_source", "TEXT DEFAULT ''", "VARCHAR(16) DEFAULT ''"),
+        ("exams", "pass_percent", "REAL DEFAULT 50", "DOUBLE PRECISION DEFAULT 50"),
     ]
     with engine.begin() as conn:
         for table, column, sqlite_type, pg_type in patches:

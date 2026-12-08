@@ -15,6 +15,7 @@ export function ExamsPage() {
   const [questions, setQuestions] = useState<QuestionAdmin[]>([]);
   const [title, setTitle] = useState("");
   const [minutes, setMinutes] = useState(60);
+  const [passPercent, setPassPercent] = useState(50);
   const [instructions, setInstructions] = useState(
     "Keep your face visible. Pair the Android camera before starting.",
   );
@@ -80,8 +81,10 @@ export function ExamsPage() {
         duration_minutes: minutes,
         instructions,
         proctoring_profile_id: profileId || null,
+        pass_percent: passPercent,
       });
       setTitle("");
+      setPassPercent(50);
       await refresh();
       setSelectedId(created.id);
     } catch (err) {
@@ -190,6 +193,17 @@ export function ExamsPage() {
               />
             </label>
             <label className="field">
+              <span>Pass mark (%)</span>
+              <input
+                type="number"
+                min={0}
+                max={100}
+                value={passPercent}
+                onChange={(e) => setPassPercent(Number(e.target.value))}
+                required
+              />
+            </label>
+            <label className="field">
               <span>Proctoring profile</span>
               <select value={profileId} onChange={(e) => setProfileId(e.target.value)}>
                 <option value="">Default (none)</option>
@@ -229,7 +243,9 @@ export function ExamsPage() {
                   >
                     {exam.title}
                   </button>
-                  <div className="status">{exam.duration_minutes} minutes</div>
+                  <div className="status">
+                    {exam.duration_minutes} min · Pass ≥{exam.pass_percent ?? 50}%
+                  </div>
                 </div>
                 <div className="row-actions">
                   <span className={`status ${exam.status}`}>{exam.status}</span>

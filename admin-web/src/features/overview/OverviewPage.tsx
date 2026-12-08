@@ -45,6 +45,8 @@ export function OverviewPage() {
 
   const published = exams.filter((e) => e.status === "published").length;
   const flagged = attempts.filter((a) => a.flagged).length;
+  const passed = attempts.filter((a) => a.quiz_result === "pass").length;
+  const failed = attempts.filter((a) => a.quiz_result === "fail").length;
 
   return (
     <>
@@ -75,6 +77,17 @@ export function OverviewPage() {
           <p className="label">Need review</p>
           <p className="value">{flagged}</p>
         </article>
+        <article className={`metric ${failed ? "tone-bad" : "tone-ok"}`}>
+          <div className="metric-icon" aria-hidden>
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <path d="M5 12h14M12 5l7 7-7 7" />
+            </svg>
+          </div>
+          <p className="label">Pass / Fail</p>
+          <p className="value">
+            {passed}/{failed}
+          </p>
+        </article>
         <article className={`metric ${ai?.meets_90_target ? "tone-ok" : ""}`}>
           <div className="metric-icon" aria-hidden>
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -99,7 +112,7 @@ export function OverviewPage() {
         <Link className="action-card" to="/attempts">
           <span className="action-glyph">2</span>
           <strong>Check students</strong>
-          <span>Flags · photos · scores</span>
+          <span>Flags · Pass/Fail · photos</span>
         </Link>
         <Link className="action-card" to="/reports">
           <span className="action-glyph">3</span>

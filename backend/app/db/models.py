@@ -54,6 +54,8 @@ class Exam(Base):
     )
     created_by: Mapped[str | None] = mapped_column(String(36), ForeignKey("users.id"), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    # Academic pass mark (percent). Default 50 — separate from integrity flags.
+    pass_percent: Mapped[float] = mapped_column(Float, default=50.0)
 
     questions: Mapped[list["Question"]] = relationship(back_populates="exam")
 
@@ -89,6 +91,10 @@ class ExamSession(Base):
     quiz_score: Mapped[int] = mapped_column(Integer, default=0)
     quiz_max_score: Mapped[int] = mapped_column(Integer, default=0)
     quiz_percent: Mapped[float] = mapped_column(Float, default=0.0)
+    # "pass" | "fail" | "" — academic result (score or teacher override).
+    quiz_result: Mapped[str] = mapped_column(String(16), default="")
+    # "score" | "teacher" | "" — who set quiz_result.
+    result_source: Mapped[str] = mapped_column(String(16), default="")
 
 
 class IntegrityEvent(Base):

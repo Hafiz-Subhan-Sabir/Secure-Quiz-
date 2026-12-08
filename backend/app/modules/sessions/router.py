@@ -8,12 +8,14 @@ from sqlalchemy.orm import Session
 
 from app.core.deps import get_db, require_roles
 from app.db.models import Exam, ExamSession, IntegrityEvent, User
+from app.modules.grading import resolve_quiz_result
 from app.modules.schemas import (
     AttemptSummary,
     HeartbeatRequest,
     OkResponse,
     SessionCreate,
     SessionResponse,
+    SessionResultUpdate,
     StudentAttemptResult,
 )
 
@@ -142,6 +144,7 @@ def list_attempts(
         )
         # Flag on real risk score or several meaningful integrity events — not routine check-ins.
         flagged = float(session.last_risk_score or 0) >= 0.55 or event_count >= 3
+        quiz_result, result_source, pass_mark = resolve_quiz_result(session, exam)
         out.append(
             AttemptSummary(
                 session_id=session.id,
@@ -158,6 +161,9 @@ def list_attempts(
                 quiz_score=int(getattr(session, "quiz_score", 0) or 0),
                 quiz_max_score=int(getattr(session, "quiz_max_score", 0) or 0),
                 quiz_percent=float(getattr(session, "quiz_percent", 0.0) or 0.0),
+                quiz_result=quiz_result,
+                result_source=result_source,
+                pass_percent=pass_mark,
             )
         )
     return out
@@ -175,21 +181,61 @@ def list_my_attempts(
         .where(ExamSession.student_id == claims["sub"])
         .order_by(ExamSession.started_at.desc())
     ).all()
-    return [
-        StudentAttemptResult(
-            session_id=session.id,
-            exam_id=session.exam_id,
-            exam_title=exam.title,
-            status=session.status,
-            started_at=session.started_at,
-            submitted_at=session.submitted_at,
-            quiz_score=int(getattr(session, "quiz_score", 0) or 0),
-            quiz_max_score=int(getattr(session, "quiz_max_score", 0) or 0),
-            quiz_percent=float(getattr(session, "quiz_percent", 0.0) or 0.0),
-            last_risk_score=float(session.last_risk_score or 0.0),
+    out: list[StudentAttemptResult] = []
+    for session, exam in rows:
+        quiz_result, result_source, pass_mark = resolve_quiz_result(session, exam)
+        out.append(
+            StudentAttemptResult(
+                session_id=session.id,
+                exam_id=session.exam_id,
+                exam_title=exam.title,
+                status=session.status,
+                started_at=session.started_at,
+                submitted_at=session.submitted_at,
+                quiz_score=int(getattr(session, "quiz_score", 0) or 0),
+                quiz_max_score=int(getattr(session, "quiz_max_score", 0) or 0),
+                quiz_percent=float(getattr(session, "quiz_percent", 0.0) or 0.0),
+                last_risk_score=float(session.last_risk_score or 0.0),
+                quiz_result=quiz_result,
+                result_source=result_source,
+                pass_percent=pass_mark,
+            )
         )
-        for session, exam in rows
-    ]
+    return out
+
+
+@router.post("/{session_id}/result", response_model=StudentAttemptResult)
+def set_session_result(
+    session_id: str,
+    body: SessionResultUpdate,
+    db: Session = Depends(get_db),
+    _claims: dict = Depends(require_roles("admin", "instructor")),
+) -> StudentAttemptResult:
+    """Teacher override — e.g. Fail after proven cheating in the photo report."""
+    session = db.get(ExamSession, session_id)
+    if session is None:
+        raise HTTPException(status_code=404, detail="Session not found")
+    session.quiz_result = body.result
+    session.result_source = "teacher"
+    db.commit()
+    db.refresh(session)
+    exam = db.get(Exam, session.exam_id)
+    quiz_result, result_source, pass_mark = resolve_quiz_result(session, exam)
+    return StudentAttemptResult(
+        session_id=session.id,
+        exam_id=session.exam_id,
+        exam_title=(exam.title if exam else ""),
+        status=session.status,
+        started_at=session.started_at,
+        submitted_at=session.submitted_at,
+        quiz_score=int(getattr(session, "quiz_score", 0) or 0),
+        quiz_max_score=int(getattr(session, "quiz_max_score", 0) or 0),
+        quiz_percent=float(getattr(session, "quiz_percent", 0.0) or 0.0),
+        last_risk_score=float(session.last_risk_score or 0.0),
+        quiz_result=quiz_result,
+        result_source=result_source,
+        pass_percent=pass_mark,
+    )
 
 
 @router.get("/{session_id}/result", response_model=StudentAttemptResult)
@@ -205,6 +251,7 @@ def get_session_result(
     if session.student_id != claims["sub"] and claims.get("role") != "admin":
         raise HTTPException(status_code=403, detail="Forbidden")
     exam = db.get(Exam, session.exam_id)
+    quiz_result, result_source, pass_mark = resolve_quiz_result(session, exam)
     return StudentAttemptResult(
         session_id=session.id,
         exam_id=session.exam_id,
@@ -216,6 +263,9 @@ def get_session_result(
         quiz_max_score=int(getattr(session, "quiz_max_score", 0) or 0),
         quiz_percent=float(getattr(session, "quiz_percent", 0.0) or 0.0),
         last_risk_score=float(session.last_risk_score or 0.0),
+        quiz_result=quiz_result,
+        result_source=result_source,
+        pass_percent=pass_mark,
     )
 
 

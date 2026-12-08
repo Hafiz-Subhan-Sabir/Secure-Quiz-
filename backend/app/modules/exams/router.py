@@ -68,6 +68,7 @@ def create_exam(
         proctoring_profile_id=body.proctoring_profile_id,
         created_by=claims["sub"],
         status="draft",
+        pass_percent=float(body.pass_percent),
     )
     db.add(exam)
     db.commit()
@@ -93,6 +94,7 @@ def get_exam(
         proctoring_profile_id=exam.proctoring_profile_id,
         instructions=exam.instructions,
         question_count=int(q_count or 0),
+        pass_percent=float(getattr(exam, "pass_percent", None) or 50.0),
     )
 
 
@@ -116,6 +118,8 @@ def update_exam(
         exam.duration_minutes = body.duration_minutes
     if body.instructions is not None:
         exam.instructions = body.instructions
+    if body.pass_percent is not None:
+        exam.pass_percent = float(body.pass_percent)
     db.commit()
     db.refresh(exam)
     q_count = db.scalar(select(func.count()).select_from(Question).where(Question.exam_id == exam_id))
@@ -127,6 +131,7 @@ def update_exam(
         proctoring_profile_id=exam.proctoring_profile_id,
         instructions=exam.instructions,
         question_count=int(q_count or 0),
+        pass_percent=float(getattr(exam, "pass_percent", None) or 50.0),
     )
 
 

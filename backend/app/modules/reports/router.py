@@ -235,6 +235,9 @@ def get_session_report(
     if not severities and risk_score < 0.55:
         risk_score = min(risk_score, 0.2)
     prob = _compute_cheating_probability(severities, risk_score)
+    from app.modules.grading import resolve_quiz_result
+
+    quiz_result, result_source, pass_mark = resolve_quiz_result(session, exam)
     return IntegrityReport(
         session_id=session_id,
         student_name=_resolve_student_name(session, student, events),
@@ -250,4 +253,7 @@ def get_session_report(
         quiz_score=int(getattr(session, "quiz_score", 0) or 0),
         quiz_max_score=int(getattr(session, "quiz_max_score", 0) or 0),
         quiz_percent=float(getattr(session, "quiz_percent", 0.0) or 0.0),
+        quiz_result=quiz_result,
+        result_source=result_source,
+        pass_percent=pass_mark,
     )

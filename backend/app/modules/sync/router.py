@@ -36,12 +36,17 @@ _SOFT_RISK_TYPES = frozenset({"heartbeat", "submit", "android_snapshot"})
 
 
 def _grade_submit(db: Session, session: ExamSession, answers: dict) -> None:
-    """Score answers against question.correct_index and persist on the session."""
+    """Score answers against question.correct_index and persist Pass/Fail."""
+    from app.db.models import Exam
+    from app.modules.grading import apply_score_result
+
     rows = list(db.scalars(select(Question).where(Question.exam_id == session.exam_id)).all())
     if not rows:
         session.quiz_score = 0
         session.quiz_max_score = 0
         session.quiz_percent = 0.0
+        exam = db.get(Exam, session.exam_id)
+        apply_score_result(session, exam)
         return
     correct = 0
     max_pts = 0
@@ -59,6 +64,8 @@ def _grade_submit(db: Session, session: ExamSession, answers: dict) -> None:
     session.quiz_score = correct
     session.quiz_max_score = max_pts
     session.quiz_percent = round((100.0 * correct / max_pts), 1) if max_pts else 0.0
+    exam = db.get(Exam, session.exam_id)
+    apply_score_result(session, exam)
 
 
 @router.post("/events", response_model=SyncResult, status_code=status.HTTP_202_ACCEPTED)

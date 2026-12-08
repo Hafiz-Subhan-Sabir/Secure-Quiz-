@@ -31,6 +31,7 @@ class ExamCreate(BaseModel):
     duration_minutes: int = Field(ge=1, le=600)
     proctoring_profile_id: str | None = None
     instructions: str = ""
+    pass_percent: float = Field(default=50.0, ge=0, le=100)
 
 
 class ExamSummary(BaseModel):
@@ -41,6 +42,7 @@ class ExamSummary(BaseModel):
     status: str
     duration_minutes: int
     proctoring_profile_id: str | None = None
+    pass_percent: float = 50.0
 
 
 class ExamDetail(ExamSummary):
@@ -81,6 +83,7 @@ class ExamUpdate(BaseModel):
     duration_minutes: int | None = Field(default=None, ge=1, le=600)
     instructions: str | None = None
     proctoring_profile_id: str | None = None
+    pass_percent: float | None = Field(default=None, ge=0, le=100)
 
 
 class ProctoringProfileCreate(BaseModel):
@@ -184,6 +187,9 @@ class IntegrityReport(BaseModel):
     quiz_score: int = 0
     quiz_max_score: int = 0
     quiz_percent: float = 0.0
+    quiz_result: str = ""  # pass | fail | ""
+    result_source: str = ""  # score | teacher | ""
+    pass_percent: float = 50.0
 
 
 class AttemptSummary(BaseModel):
@@ -201,6 +207,9 @@ class AttemptSummary(BaseModel):
     quiz_score: int = 0
     quiz_max_score: int = 0
     quiz_percent: float = 0.0
+    quiz_result: str = ""
+    result_source: str = ""
+    pass_percent: float = 50.0
 
 
 class StudentAttemptResult(BaseModel):
@@ -216,3 +225,13 @@ class StudentAttemptResult(BaseModel):
     quiz_max_score: int = 0
     quiz_percent: float = 0.0
     last_risk_score: float = 0.0
+    quiz_result: str = ""
+    result_source: str = ""
+    pass_percent: float = 50.0
+
+
+class SessionResultUpdate(BaseModel):
+    """Teacher academic override — typically Fail after proven cheating."""
+
+    result: Literal["pass", "fail"]
+    reason: str = Field(default="", max_length=500)
